@@ -1,0 +1,20 @@
+{
+  "name": "little-world-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "小人乐园 · 3D 沙盒整活游戏",
+  "scripts": {
+    "build": "node build.js",
+    "dev": "DEV=1 node build.js",
+    "serve": "node server.js",
+    "test": "node tests/verify.mjs"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "playwright": "1.53.2"
+  }
+}

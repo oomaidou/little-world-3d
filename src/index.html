@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#12150f" />
+  <title>小人乐园 · 3D 沙盒整活场</title>
+  <meta name="description" content="一座没有警察的 3D 卡通沙盒。圆润小人、手枪、霰弹枪、AK47、钓竿、流沙、鲨鱼和一台能刷视频的手机。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23151a12'/%3E%3Ccircle cx='32' cy='29' r='18' fill='%23f5d858'/%3E%3Ccircle cx='25' cy='26' r='2.4' fill='%23222016'/%3E%3Ccircle cx='39' cy='26' r='2.4' fill='%23222016'/%3E%3Cpath d='M23 35c4 6 14 6 18 0' fill='none' stroke='%23222016' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>/*{{CSS}}*/</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game-canvas" tabindex="0"></canvas>
+  <div class="scene-vignette" aria-hidden="true"></div>
+  <div class="scene-grain" aria-hidden="true"></div>
+
+  <div id="loading-screen">
+    <div class="loading-mark"><span>小</span></div>
+    <div class="loading-copy">
+      <strong>小人乐园</strong>
+      <p>正在把小人摆好…</p>
+      <div class="loading-track"><i></i></div>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="brand-mini">
+        <div class="mini-logo"><span>小</span></div>
+        <div class="mini-copy"><strong>小人乐园</strong><small>LITTLE WORLD / SANDBOX</small></div>
+      </div>
+      <div class="quest-card" id="quest-card">
+        <div class="quest-head"><span>今日整活清单</span><span id="quest-total">0/3</span></div>
+        <div id="quest-list"></div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="hud-actions">
+        <button class="hud-icon-btn" id="pause-hud" title="暂停 (Esc)" aria-label="暂停">Ⅱ</button>
+        <button class="hud-icon-btn" id="help-hud" title="玩法说明 (H)" aria-label="玩法说明">?</button>
+        <button class="hud-icon-btn" id="mute-hud" title="静音 (M)" aria-label="静音">♪</button>
+        <div class="wallet-pill" id="wallet-pill">
+          <span class="coin-icon">¥</span>
+          <div><small>整活资金</small><strong id="money-value">¥420</strong></div>
+          <span class="wallet-spark"></span>
+        </div>
+      </div>
+      <div class="minimap-card">
+        <div class="minimap-head"><span id="minimap-map">绿野营地</span><span id="minimap-weather">晴 · 24°C</span></div>
+        <div class="minimap-frame">
+          <canvas id="minimap"></canvas>
+          <span class="compass n">N</span><span class="compass e">E</span><span class="compass s">S</span><span class="compass w">W</span>
+        </div>
+        <div class="minimap-foot"><span><i class="dot me"></i>你</span><span><i class="dot npc"></i>小人</span><span id="npc-counter">14 位在场</span></div>
+      </div>
+    </div>
+
+    <div class="target-card hidden" id="target-card">
+      <div class="target-head"><strong id="target-name">林小满</strong><span id="target-job">人气主播</span></div>
+      <div class="hp-track"><i id="target-hp"></i></div>
+      <div class="target-meta"><span id="target-state">有点紧张</span><span id="target-phone">▣ 手机</span></div>
+    </div>
+
+    <div class="center-reticle" id="center-reticle">
+      <div class="reticle-dot"></div>
+      <div class="reticle-bracket b1"></div><div class="reticle-bracket b2"></div>
+      <div class="reticle-bracket b3"></div><div class="reticle-bracket b4"></div>
+    </div>
+    <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+    <div id="scope-vignette"></div>
+
+    <div class="interact-wrap">
+      <div id="interact-prompt" class="hidden"><kbd>E</kbd><span id="interact-text">互动</span><small id="interact-sub"></small></div>
+      <div id="toast-layer"></div>
+    </div>
+
+    <div class="combo-card hidden" id="combo-card"><span id="combo-num">x2</span><small>连续整活</small></div>
+
+    <div class="kill-feed" id="kill-feed"></div>
+
+    <div class="hud-bottom-left">
+      <div class="controls-blurb">
+        <span><kbd>WASD</kbd> 移动</span><span><kbd>Shift</kbd> 冲刺</span><span><kbd>Space</kbd> 跳跃</span>
+        <span><kbd>右键</kbd> 瞄准</span><span><kbd>Tab</kbd> 手机</span><span><kbd>B</kbd> 商店</span><span><kbd>H</kbd> 说明</span>
+      </div>
+      <div class="sandbox-note"><i></i> 沙盒模式 · 你不会受伤 · 没有警察</div>
+    </div>
+
+    <div class="hud-bottom-center">
+      <div class="weapon-readout">
+        <div><span id="weapon-kicker">当前装备</span><strong id="weapon-name">制式手枪</strong></div>
+        <div class="ammo-readout"><strong id="ammo-value">12</strong><span>/</span><small id="ammo-max">12</small></div>
+      </div>
+      <div class="tool-tip" id="tool-tip">左键射击 · R 换弹 · 右键瞄准</div>
+      <div class="hotbar" id="hotbar"></div>
+    </div>
+
+    <div class="hud-bottom-right">
+      <div class="npc-respawn">
+        <span id="npc-respawn-label">小人们还在陆续入场</span>
+        <button id="respawn-btn" class="btn-mini">补充小人</button>
+      </div>
+      <div class="side-actions">
+        <button class="side-action" id="phone-btn"><span class="side-icon">▣</span><div><strong>手机</strong><small>TAB</small></div></button>
+        <button class="side-action accent" id="shop-btn"><span class="side-icon">¥</span><div><strong>黑市</strong><small>B</small></div></button>
+      </div>
+    </div>
+
+    <div class="aim-tool-label hidden" id="aim-tool-label"></div>
+
+    <div id="touch-ui">
+      <div id="touch-stick" aria-label="虚拟摇杆"><span class="touch-stick-label">移动</span><div id="touch-stick-knob"></div></div>
+      <div class="touch-actions">
+        <button class="touch-btn mini" data-touch="phone">手机</button>
+        <button class="touch-btn mini" data-touch="shop">黑市</button>
+        <button class="touch-btn soft" data-touch="aim">瞄准</button>
+        <button class="touch-btn" data-touch="interact">互动</button>
+        <button class="touch-btn" data-touch="jump">跳</button>
+        <button class="touch-btn fire" data-touch="fire">开火</button>
+      </div>
+      <div class="touch-look-hint">拖动屏幕右半侧转视角</div>
+    </div>
+  </div>
+
+  <div id="start-screen">
+    <div class="start-scrim"></div>
+    <header class="start-topline">
+      <div class="wordmark"><span class="wordmark-dot">小</span><strong>小人乐园</strong><em>3D</em><small>LITTLE WORLD</small></div>
+      <div class="start-top-actions">
+        <span class="build-badge"><i></i> WEBGL · 单文件 · 离线可玩</span>
+        <button id="start-help-btn" class="text-btn">玩法说明 <span>↗</span></button>
+      </div>
+    </header>
+
+    <main class="start-main">
+      <section class="start-hero">
+        <div class="eyebrow"><span class="eyebrow-line"></span> A CARTOON SANDBOX PLAYGROUND</div>
+        <h1>小人<br /><span>乐园</span></h1>
+        <p class="hero-sub">一座没有警察的 3D 沙盒。<br />枪在手，跟我走。今天想怎么整活？</p>
+        <div class="hero-chips">
+          <span><b>04</b> 张地图</span><span><b>09</b> 种道具</span><span><b>自由</b> 整活 · 不设终点</span>
+        </div>
+        <div class="start-actions">
+          <button id="start-btn" class="btn-primary btn-start"><span>开始整活</span><kbd>ENTER</kbd></button>
+          <button id="reset-menu-btn" class="btn-quiet">随机选一张</button>
+        </div>
+        <p class="content-note"><span>✦</span> 卡通演出，无血腥 · 所有小人都是虚拟角色 · 建议开启声音</p>
+      </section>
+
+      <section class="start-map-panel">
+        <div class="map-panel-kicker">CHOOSE YOUR PLAYGROUND</div>
+        <div class="map-panel-head"><h2>今天去哪儿？</h2><span>4 MAPS</span></div>
+        <div class="map-grid" id="start-map-grid"></div>
+        <div class="map-selected-copy" id="map-selected-copy">
+          <span class="map-dot"></span><span id="map-selected-desc">松林、湖泊与一大片软乎乎的草地。</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="start-footer">
+      <div class="start-controls"><span><kbd>WASD</kbd> 移动</span><span><kbd>鼠标</kbd> 视角</span><span><kbd>左键</kbd> 开火</span><span><kbd>右键</kbd> 瞄准</span><span><kbd>Tab</kbd> 手机</span><span><kbd>E</kbd> 互动</span><span><kbd>B</kbd> 黑市</span></div>
+      <div class="no-police-stamp">NO POLICE<br /><small>NO RULES</small></div>
+    </footer>
+  </div>
+
+  <div id="pause-screen" class="overlay">
+    <div class="pause-card modal-card">
+      <div class="pause-sticker">PAUSED</div>
+      <span class="modal-kicker">休息一下，小人还在等你</span>
+      <h2>暂停营业</h2>
+      <p>鼠标已解锁。你可以继续整活，去黑市补点装备，或者换一张地图。</p>
+      <div class="pause-actions">
+        <button id="resume-btn" class="btn-dark">继续整活 <kbd>ESC</kbd></button>
+        <button id="pause-shop-btn" class="btn-cream">打开黑市</button>
+        <button id="pause-phone-btn" class="btn-cream">掏出手机</button>
+      </div>
+      <div class="pause-map-row">
+        <span>直接换地图</span>
+        <div id="pause-map-btns"></div>
+      </div>
+      <div class="pause-foot"><span id="pause-stats">已放倒 0 个小人</span><button id="back-menu-btn" class="text-btn">回到标题</button></div>
+    </div>
+  </div>
+
+  <div id="shop-screen" class="overlay">
+    <div class="shop-card modal-card">
+      <div class="shop-head">
+        <div>
+          <span class="modal-kicker">BACK ALLEY SUPPLY · 24H</span>
+          <h2>黑市补给站</h2>
+          <p>这里的每一件东西，都能让今天更有意思一点。</p>
+        </div>
+        <div class="shop-head-right">
+          <div class="shop-wallet"><small>我的余额</small><strong id="shop-money">¥420</strong></div>
+          <button class="icon-close" data-close="shop" aria-label="关闭商店">×</button>
+        </div>
+      </div>
+      <div class="shop-filters" id="shop-filters">
+        <button class="filter-chip active" data-filter="all">全部</button>
+        <button class="filter-chip" data-filter="gun">枪械</button>
+        <button class="filter-chip" data-filter="throwable">投掷物</button>
+        <button class="filter-chip" data-filter="tool">捆人整活</button>
+      </div>
+      <div id="shop-grid" class="shop-grid"></div>
+      <div class="shop-footer"><span>货品永久解锁 · 无限次使用 · 无血腥演出</span><span>按 <kbd>B</kbd> 或 <kbd>ESC</kbd> 关闭</span></div>
+    </div>
+  </div>
+
+  <div id="help-screen" class="overlay">
+    <div class="help-card modal-card">
+      <div class="help-head">
+        <div><span class="modal-kicker">READ ME BEFORE THE CHAOS</span><h2>怎么玩</h2></div>
+        <button class="icon-close" data-close="help" aria-label="关闭说明">×</button>
+      </div>
+      <div class="help-grid">
+        <section>
+          <h3><span>01</span> 基本操作</h3>
+          <div class="keyrow"><kbd>W A S D</kbd><span>移动</span><kbd>Shift</kbd><span>冲刺</span></div>
+          <div class="keyrow"><kbd>鼠标</kbd><span>环顾 / 瞄准</span><kbd>左键</kbd><span>开火 / 使用</span></div>
+          <div class="keyrow"><kbd>右键</kbd><span>瞄准 / 狙击开镜</span><kbd>滚轮</kbd><span>钓竿收放</span></div>
+          <div class="keyrow"><kbd>E</kbd><span>互动 / 搜刮 / 拖走</span><kbd>F</kbd><span>推小人一把</span></div>
+          <div class="keyrow"><kbd>R</kbd><span>换弹</span><kbd>1–9</kbd><span>切换道具</span></div>
+          <div class="keyrow"><kbd>Tab</kbd><span>掏出手机</span><kbd>B</kbd><span>打开黑市</span></div>
+          <div class="keyrow"><kbd>Esc</kbd><span>暂停 / 关闭</span><kbd>H</kbd><span>玩法说明</span></div>
+          <div class="keyrow"><kbd>M</kbd><span>静音</span><kbd>Space</kbd><span>跳跃</span></div>
+          <p style="margin-top:8px">手机 / 平板：左侧摇杆移动，拖动屏幕右侧转视角；右下角有开火、互动、跳跃、瞄准、手机和黑市按钮。</p>
+        </section>
+        <section>
+          <h3><span>02</span> 乐园规则</h3>
+          <p>这里没有警察，也没有任务失败。小人们看见你手里的枪会举手，被打会龇牙咧嘴，被放倒后会变成一堆冒星星的布娃娃。全程没有血腥画面。</p>
+          <p>放倒小人会自动获得整活资金。靠近倒下的小人按 <b>E</b> 可以搜刮钱包和手机；有些小人正在刷手机，走近也能直接顺走。</p>
+          <p class="help-accent">危险设施淘汰会获得额外奖励：岩浆、硫酸、流沙、断头台、蛇窝、鲨鱼、水泥坑、钢筋井…… 把人拖过去就行。</p>
+          <p>你是沙盒模式，不会被小人伤害。不小心掉进危险设施会被“沙盒保护”拎回出生点。</p>
+        </section>
+        <section>
+          <h3><span>03</span> 整活小贴士</h3>
+          <ul>
+            <li><b>钓竿：</b>左键钓起，滚轮调高度，右键放生。挂久了会手滑摔下来，有一定概率直接放倒。</li>
+            <li><b>手铐 / 绳索：</b>靠近后左键捆住；走近按 <b>E</b> 拖着走，再按一次 E 放下。也可以按 <b>F</b> 直接把人往危险设施里推。</li>
+            <li><b>设施：</b>断头台、叉车、铁球、搅拌机、电闸靠近按 <b>E</b>。叉车会自己向前开，铁球会自己荡起来，站远一点看。</li>
+            <li><b>伤害：</b>命中头部伤害更高，但只是星星特效。霰弹枪贴脸最猛，AK 按住左键全自动，狙击枪右键开镜。</li>
+            <li><b>燃烧瓶 / 烟雾弹：</b>燃烧瓶落地会形成一片火海；烟雾弹只有氛围，没有警察需要躲。</li>
+            <li><b>补货：</b>场上的小人会慢慢补充，也可以按右下角按钮叫人来玩。</li>
+          </ul>
+        </section>
+        <section class="help-last">
+          <h3><span>04</span> 手机与这个世界</h3>
+          <p>手机里有抖音、豆包、百度、冲浪、地图和「打小人」小游戏。小游戏赚的金币会直接进钱包，可以拿去黑市买 AK。</p>
+          <p>所有画面、角色和音效均由代码实时生成，不请求外部素材，断网也能直接打开。手机横屏也能玩。</p>
+          <p>这是一场夸张的卡通演出，没有血液、断肢和真实伤害。请对现实里的人好一点。</p>
+          <div class="help-signature">LITTLE WORLD · MADE FOR FUN</div>
+        </section>
+      </div>
+      <button class="help-close-wide" data-close="help">看懂了，去整活</button>
+    </div>
+  </div>
+
+  <div id="phone-screen" class="overlay phone-overlay">
+    <div class="phone-scene-note">
+      <span>OFFLINE DEMO</span>
+      <h3>手机里的<br /><em>另一个世界</em></h3>
+      <p>刷短视频、和豆包聊天、打一局小游戏。游戏会自动暂停，小人们不会趁机逃跑。</p>
+      <div class="phone-note-keys"><kbd>Tab</kbd> 收起手机 <span>·</span> <kbd>Esc</kbd> 返回桌面</div>
+    </div>
+    <div class="phone-wrap">
+      <div class="phone-shell">
+        <div class="phone-status"><span id="phone-clock">20:48</span><div class="phone-island"></div><span class="phone-signal">5G <i></i><i></i><i></i></span></div>
+        <div class="phone-content" id="phone-content"></div>
+        <div class="phone-bottom-bar"><button id="phone-home-btn">●</button><span class="home-bar"></span><button id="phone-close-btn" class="phone-close-small">收起</button></div>
+      </div>
+      <div class="phone-underbar"><span id="phone-caption">下班后的快乐老家</span><span id="phone-battery">82%</span></div>
+    </div>
+  </div>
+
+  <div id="transition-wipe"><div></div></div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>
